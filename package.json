@@ -1,0 +1,43 @@
+{
+  "name": "launch-ssh",
+  "version": "1.0.0",
+  "description": "Start or reuse a single ssh-agent across multiple terminal tabs (Windows Git Bash, macOS, Linux)",
+  "type": "module",
+  "bin": {
+    "launch-ssh": "./index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "ssh",
+    "ssh-agent",
+    "git-bash",
+    "windows",
+    "macos",
+    "linux",
+    "cli",
+    "terminal"
+  ],
+  "author": {
+    "name": "Michael Cornillon",
+    "url": "https://michael-cornillon.com"
+  },
+  "homepage": "https://michael-cornillon.com",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dwaps/launch-ssh.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dwaps/launch-ssh/issues"
+  }
+}

@@ -1,0 +1,24 @@
+# Dépendances & caches
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Fichiers d'environnement / secrets locaux
+.env
+.env.*
+agent.env
+*.pem
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+
+# Archives de build / npm pack
+*.tgz
+
+# Système & éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

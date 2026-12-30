@@ -1,0 +1,31 @@
+name: PR Conventions
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check-conventions:
+    name: Check branch name & PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if ! echo "$HEAD_REF" | grep -Eq '^(feat|fix|docs|refactor|chore)/[a-z0-9-]+$'; then
+            echo "::error::Branch name '$HEAD_REF' must match: (feat|fix|docs|refactor|chore)/<kebab-case>"
+            exit 1
+          fi
+
+      - name: Check PR title (Conventional Commits)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! echo "$PR_TITLE" | grep -Eq '^(feat|fix|docs|refactor|chore)(\([a-z0-9-]+\))?: .+'; then
+            echo "::error::PR title '$PR_TITLE' must follow Conventional Commits (e.g., 'fix: handle spaces in path')"
+            exit 1
+          fi

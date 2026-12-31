@@ -13,9 +13,11 @@ npm install -g ssh-once
 ssh-once init
 ```
 
+To use it in the tab you are in, also run `eval "$(ssh-once)"`, this one time only.
+
 Open a new tab: you are asked for your passphrase the first time, and never again while the agent is running.
 
-`init` detects your shell and adds a small block to its startup file. You can also name the shell: `ssh-once init zsh`. Preview the block with `--print`, remove it with `ssh-once uninit`.
+`init` detects your shell and adds a small block to its startup file. The block also lets you type `ssh-once` or `ssh-once stop` to connect or disconnect the current tab, without `eval`. You can also name the shell: `ssh-once init zsh`. Preview the block with `--print`, remove it with `ssh-once uninit`.
 
 ## Why?
 

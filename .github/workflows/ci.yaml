@@ -19,6 +19,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         node: [18, 20, 22, 24]
+        # macOS runners are scarce: oldest and newest Node.js only
+        exclude:
+          - { os: macos-latest, node: 20 }
+          - { os: macos-latest, node: 22 }
 
     steps:
       - name: Checkout repository
@@ -95,6 +99,26 @@ jobs:
           zsh -ic 'ssh-add -l'
           fish -ic 'ssh-add -l'
 
+      # The function added by init needs a terminal, provided here by script
+      - name: Connect and disconnect the current shell without eval
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          in_terminal() {
+            if [ "$RUNNER_OS" = macOS ]; then script -q /dev/null "$@" </dev/null; else script -qec "$(printf '%q ' "$@")" /dev/null </dev/null; fi
+          }
+          posix='unset SSH_AUTH_SOCK SSH_AGENT_PID; ssh-once; ssh-add -l && echo LINKED; ssh-once status; ssh-once stop; test -z "$SSH_AUTH_SOCK" && echo UNLINKED'
+          fish='set -e SSH_AUTH_SOCK; set -e SSH_AGENT_PID; ssh-once; ssh-add -l; and echo LINKED; ssh-once status; ssh-once stop; test -z "$SSH_AUTH_SOCK"; and echo UNLINKED'
+          [ "$RUNNER_OS" = macOS ] && login=-lic || login=-ic
+          for shell in bash zsh fish; do
+            case $shell in bash) args=("$login" "$posix") ;; zsh) args=(-ic "$posix") ;; fish) args=(-ic "$fish") ;; esac
+            unset SSH_AUTH_SOCK SSH_AGENT_PID
+            output="$(in_terminal "$shell" "${args[@]}")"
+            echo "== $shell"; echo "$output"
+            grep -q '^LINKED' <<<"$output"
+            grep -q '^UNLINKED' <<<"$output"
+          done
+
       - name: PowerShell on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -106,6 +130,8 @@ jobs:
             C:\Windows\System32\OpenSSH\ssh-add.exe -D
             & $exe -Command 'C:\Windows\System32\OpenSSH\ssh-add.exe -l; exit $LASTEXITCODE'
             if ($LASTEXITCODE) { throw "$exe failed" }
+            $type = & $exe -Command 'ssh-once *>$null; (Get-Command ssh-once).CommandType'
+            if ("$type" -notmatch 'Function') { throw "$exe has no ssh-once function" }
           }
           ssh-once status --shell powershell
 
@@ -116,3 +142,7 @@ jobs:
           Remove-Item Env:SSH_AUTH_SOCK, Env:SSH_AGENT_PID -ErrorAction SilentlyContinue
           ssh-once --shell powershell | Out-String | Invoke-Expression
           ssh-add -l
+          if ($LASTEXITCODE) { throw 'Invoke-Expression failed' }
+          ssh-once init powershell
+          pwsh -Command 'Remove-Item Env:SSH_AUTH_SOCK; ssh-once; ssh-add -l; exit $LASTEXITCODE'
+          if ($LASTEXITCODE) { throw 'ssh-once function failed' }

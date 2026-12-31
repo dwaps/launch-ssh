@@ -8,37 +8,81 @@ import { quote } from "./shell.js";
 const START = "# >>> ssh-once >>>";
 const END = "# <<< ssh-once <<<";
 
+// Arguments dont la sortie est destinée à l'humain : ne jamais l'évaluer
+const PLAIN_ARGS = [
+  "init", "uninit", "status", "doctor", "test",
+  "-h", "--help", "-v", "--version", "-s", "--shell",
+];
+
 // Bloc ajouté au fichier de démarrage du shell. Sans effet si le shell n'est pas
 // interactif (scp, rsync, scripts) ou si ssh-once a été désinstallé.
+//
+// Il définit aussi une fonction ssh-once : exécutée par le shell lui-même, elle peut
+// le relier à l'agent sans eval. Si la sortie est capturée, elle s'efface devant la
+// commande, pour que eval "$(ssh-once)" continue de fonctionner.
 export function snippet(shell, args = [], platform = process.platform) {
   const options = args.map((arg) => ` ${quote(arg, shell)}`).join("");
-  const body = {
-    bash: [
-      "case $- in *i*)",
-      "  if command -v ssh-once >/dev/null 2>&1; then",
-      `    eval "$(ssh-once --shell bash${options})"`,
-      "  fi ;;",
-      "esac",
-    ],
-    fish: [
-      "if status is-interactive; and command -q ssh-once",
-      `  ssh-once --shell fish${options} | source`,
-      "end",
-    ],
-  };
-  body.zsh = body.bash.map((line) => line.replace("--shell bash", "--shell zsh"));
-  // .cmd (npm) ou .exe (Volta, Bun...) évitent le script .ps1, bloqué par certaines
-  // stratégies d'exécution
-  const names = platform === "win32" ? "ssh-once.cmd, ssh-once.exe" : "ssh-once";
-  body.powershell = [
-    `$sshOnce = Get-Command ${names} -ErrorAction SilentlyContinue | Select-Object -First 1`,
-    "if ($sshOnce) {",
-    `  $sshOnce = & $sshOnce --shell powershell${options} | Out-String`,
-    "  if ($sshOnce.Trim()) { Invoke-Expression $sshOnce }",
-    "}",
-  ];
-  return [START, ...body[shell], END].join("\n");
+  return [START, ...BODIES[shell](options, platform), END].join("\n");
 }
+
+const posixBody = (shell) => (options) => [
+  "case $- in *i*)",
+  "  if command -v ssh-once >/dev/null 2>&1; then",
+  "    ssh-once() {",
+  "      local arg code output",
+  '      [ -t 1 ] || { command ssh-once "$@"; return; }',
+  '      for arg in "$@"; do',
+  '        case "$arg" in',
+  `          ${PLAIN_ARGS.join("|")}) command ssh-once "$@"; return ;;`,
+  "        esac",
+  "      done",
+  `      output="$(SSH_ONCE_WRAPPER=1 command ssh-once --shell ${shell} "$@")"`,
+  "      code=$?",
+  '      eval "$output"',
+  "      return $code",
+  "    }",
+  `    eval "$(command ssh-once --shell ${shell}${options})"`,
+  "  fi ;;",
+  "esac",
+];
+
+const BODIES = {
+  bash: posixBody("bash"),
+  zsh: posixBody("zsh"),
+  fish: (options) => [
+    "if status is-interactive; and command -q ssh-once",
+    "  function ssh-once",
+    `    if not isatty stdout; or string match -qr -- '^(${PLAIN_ARGS.join("|")})$' $argv`,
+    "      command ssh-once $argv",
+    "    else",
+    "      env SSH_ONCE_WRAPPER=1 ssh-once --shell fish $argv | source",
+    "    end",
+    "  end",
+    `  command ssh-once --shell fish${options} | source`,
+    "end",
+  ],
+  powershell: (options, platform) => {
+    // .cmd (npm) ou .exe (Volta, Bun...) évitent le script .ps1, bloqué par certaines
+    // stratégies d'exécution
+    const names = platform === "win32" ? "ssh-once.cmd, ssh-once.exe" : "ssh-once";
+    const find = `Get-Command ${names} -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1`;
+    return [
+      `if (${find}) {`,
+      "  function ssh-once {",
+      `    $command = ${find}`,
+      `    $plain = ${PLAIN_ARGS.map((arg) => `'${arg}'`).join(", ")}`,
+      "    if ($args | Where-Object { $plain -contains $_ }) { & $command @args; return }",
+      "    $env:SSH_ONCE_WRAPPER = '1'",
+      "    try { $code = & $command --shell powershell @args | Out-String }",
+      "    finally { Remove-Item Env:SSH_ONCE_WRAPPER }",
+      "    if ($code.Trim()) { Invoke-Expression $code }",
+      "  }",
+      `  $sshOnce = & (${find}) --shell powershell${options} | Out-String`,
+      "  if ($sshOnce.Trim()) { Invoke-Expression $sshOnce }",
+      "}",
+    ];
+  },
+};
 
 // Le bloc de l'ancien nom, launch-ssh, est reconnu pour être remplacé ou retiré
 const BLOCK =

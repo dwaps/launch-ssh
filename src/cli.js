@@ -139,7 +139,9 @@ function start({ args, options, shell, kind }) {
     };
     process.stdout.write(`${formatEnv(vars, shell)}\n`);
   }
-  if (process.stdout.isTTY) explainConnection(agent, shell, kind);
+  // La fonction installée par init évalue la sortie : le shell est donc relié
+  if (process.env.SSH_ONCE_WRAPPER) log("This shell is connected to the agent.");
+  else if (process.stdout.isTTY) explainConnection(agent, shell, kind);
 
   if (failure) throw new UserError(failure);
   return 0;
@@ -190,7 +192,10 @@ function init({ args, options }) {
   if (/[\\/]_npx[\\/]/.test(fs.realpathSync(process.argv[1]))) {
     log("One more step, npx does not keep the command:  npm install -g ssh-once");
   }
-  log("Open a new terminal tab to try it.");
+  log("New terminal tabs will use it automatically.");
+  if (agentKind(shell) === "unix") {
+    log(`To use it in this tab too, run:  ${evalCommand(shell)}`);
+  }
   return 0;
 }
 

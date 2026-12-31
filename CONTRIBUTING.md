@@ -60,7 +60,7 @@ Do **not** bump the version in `package.json` or create Git tags in your Pull Re
 2. Add or update tests if you are fixing a bug or changing behavior.
 3. Commit and push your branch to your fork.
 4. Open a Pull Request against the `main` branch with a clear description of what changed and why.
-5. Wait for the CI checks (**Ubuntu**, **macOS**, **Windows** on Node.js **18**, **20**, **22**, and **24**) to pass.
+5. Wait for the CI checks (**Ubuntu**, **macOS**, **Windows** on Node.js **18** to **24**) to pass.
 
 ## License
 

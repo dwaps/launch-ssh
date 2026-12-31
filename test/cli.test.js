@@ -224,7 +224,9 @@ describe(`commande ssh-once (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () => {
 
   it("s'active dans bash avec init", () => {
     createKey("id_ed25519");
-    assert.equal(launch(["init", "bash", "--lifetime", "8h"]).status, 0);
+    const first = launch(["init", "bash", "--lifetime", "8h"]);
+    assert.equal(first.status, 0);
+    assert.match(first.stderr, /this tab too, run: {2}eval "\$\(ssh-once\)"/);
     assert.match(launch(["init", "bash", "--lifetime", "8h"]).stderr, /Already enabled/);
     const name = process.platform === "darwin" ? ".bash_profile" : ".bashrc";
     const file = path.join(home, name);
@@ -239,6 +241,9 @@ describe(`commande ssh-once (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () => {
       };
       const show = '. "$0"; echo "[$SSH_AUTH_SOCK]"';
       assert.match(spawnSync("bash", ["--norc", "-ic", show, file], options).stdout, /\[\/.+\]/);
+      // La fonction installée s'efface quand sa sortie est capturée
+      const again = '. "$0"; unset SSH_AUTH_SOCK; eval "$(ssh-once)"; echo "[$SSH_AUTH_SOCK]"';
+      assert.match(spawnSync("bash", ["--norc", "-ic", again, file], options).stdout, /\[\/.+\]/);
       assert.match(spawnSync("bash", ["-c", show, file], options).stdout, /\[\]/, "inactif hors interactif");
     }
     launch();

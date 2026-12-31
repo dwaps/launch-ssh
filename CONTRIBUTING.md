@@ -37,7 +37,7 @@ If your PR addresses an existing issue, you can include its number (e.g., `fix/1
 
 `launch-ssh` has **zero external dependencies** and uses Node.js's built-in test runner (`node:test`). You do not need to run `npm install`.
 
-Make sure you have **Node.js >= 18** installed, then run:
+Make sure you have **Node.js >= 18.3** installed, then run:
 
 ```bash
 npm test
@@ -45,7 +45,7 @@ npm test
 
 ## Coding Standards
 
-- Stick to **native Node.js modules** (`node:child_process`, `node:fs`, `node:os`, `node:path`, `node:url`). Do **not** add external dependencies.
+- Stick to **native Node.js modules** (`node:child_process`, `node:fs`, `node:os`, `node:path`, `node:url`, `node:util`). Do **not** add external dependencies.
 - Keep **cross-platform compatibility** in mind (**Ubuntu**, **macOS**, **Windows**). Avoid shell-specific commands or hardcoded path separators.
 - Follow [Conventional Commits](https://www.conventionalcommits.org/) for your commit messages (e.g., `fix: ...`, `feat: ...`, `chore: ...`, `docs: ...`).
 - Keep changes focused: **one fix or feature per Pull Request**.
@@ -60,7 +60,7 @@ Do **not** bump the version in `package.json` or create Git tags in your Pull Re
 2. Add or update tests if you are fixing a bug or changing behavior.
 3. Commit and push your branch to your fork.
 4. Open a Pull Request against the `main` branch with a clear description of what changed and why.
-5. Wait for the CI checks (**Ubuntu**, **macOS**, **Windows** on Node.js **18**, **20**, and **22**) to pass.
+5. Wait for the CI checks (**Ubuntu**, **macOS**, **Windows** on Node.js **18**, **20**, **22**, and **24**) to pass.
 
 ## License
 

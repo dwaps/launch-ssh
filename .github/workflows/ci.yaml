@@ -77,7 +77,14 @@ jobs:
         shell: bash
         run: |
           unset SSH_AUTH_SOCK SSH_AGENT_PID
-          bash -lic 'ssh-add -l'
+          # Linux terminals open plain interactive shells, macOS and Git Bash login ones
+          if [ "$RUNNER_OS" = Linux ]; then
+            ls -la ~ | grep -E 'bash|profile'
+            bash -lic 'echo "login: PATH=$PATH"; command -v launch-ssh' || true
+            bash -ic 'ssh-add -l'
+          else
+            bash -lic 'ssh-add -l'
+          fi
 
       - name: zsh and fish
         if: runner.os != 'Windows'
@@ -97,6 +104,8 @@ jobs:
           Get-Service ssh-agent | Set-Service -StartupType Manual -PassThru | Start-Service
           launch-ssh init powershell
           foreach ($exe in 'pwsh', 'powershell') {
+            # Without its key, the agent only works again if the profile runs launch-ssh
+            C:\Windows\System32\OpenSSH\ssh-add.exe -D
             & $exe -Command 'C:\Windows\System32\OpenSSH\ssh-add.exe -l; exit $LASTEXITCODE'
             if ($LASTEXITCODE) { throw "$exe failed" }
           }

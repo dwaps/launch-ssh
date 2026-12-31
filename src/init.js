@@ -83,12 +83,17 @@ function powershellProfiles() {
     "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " +
     "$PROFILE.CurrentUserAllHosts; " +
     "if ($env:OS -eq 'Windows_NT') { Get-ExecutionPolicy } else { 'RemoteSigned' }";
+  // Lancé depuis PowerShell 7, Windows PowerShell 5 hériterait de ses modules,
+  // qu'il ne sait pas charger : il doit reconstruire lui-même cette variable
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"),
+  );
   const profiles = [];
   for (const command of ["pwsh", "powershell"]) {
     const result = spawnSync(
       command,
       ["-NoProfile", "-NonInteractive", "-Command", script],
-      { encoding: "utf8", windowsHide: true, timeout: 60_000 },
+      { env, encoding: "utf8", windowsHide: true, timeout: 60_000 },
     );
     if (result.status !== 0) continue;
     const [file, policy] = result.stdout.replace(/^\uFEFF/, "").trim().split(/\r?\n/);

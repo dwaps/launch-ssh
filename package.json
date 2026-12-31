@@ -1,23 +1,31 @@
 {
   "name": "launch-ssh",
   "version": "1.0.0",
-  "description": "Start or reuse a single ssh-agent across multiple terminal tabs (Windows Git Bash, macOS, Linux)",
+  "description": "One ssh-agent for all your terminal tabs: type your SSH passphrase once (Windows, macOS, Linux)",
   "type": "module",
   "bin": {
-    "launch-ssh": "./index.js"
+    "launch-ssh": "bin/launch-ssh.js"
   },
   "scripts": {
     "test": "node --test"
   },
   "files": [
-    "index.js",
+    "bin",
+    "src",
     "README.md",
     "LICENSE"
   ],
   "keywords": [
     "ssh",
     "ssh-agent",
+    "ssh-add",
+    "ssh-key",
+    "passphrase",
+    "git",
     "git-bash",
+    "powershell",
+    "zsh",
+    "fish",
     "windows",
     "macos",
     "linux",
@@ -31,7 +39,7 @@
   "homepage": "https://michael-cornillon.com",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.3.0"
   },
   "repository": {
     "type": "git",

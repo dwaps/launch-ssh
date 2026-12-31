@@ -13,11 +13,12 @@ jobs:
   test:
     name: Test (${{ matrix.os }} - Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [18, 20, 22]
+        node: [18, 20, 22, 24]
 
     steps:
       - name: Checkout repository
@@ -30,3 +31,81 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+  # Installs the real npm package, then uses it from real shells
+  shells:
+    name: Shells (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install the packed tool and create a key
+        shell: bash
+        run: |
+          npm pack
+          npm install -g ./launch-ssh-*.tgz
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
+
+      - name: bash (Git Bash on Windows)
+        shell: bash
+        run: |
+          unset SSH_AUTH_SOCK SSH_AGENT_PID
+          eval "$(launch-ssh)"
+          ssh-add -l
+          first="$SSH_AUTH_SOCK"
+          unset SSH_AUTH_SOCK SSH_AGENT_PID
+          eval "$(launch-ssh)"
+          test "$first" = "$SSH_AUTH_SOCK"
+          launch-ssh status
+          launch-ssh doctor
+          launch-ssh init bash
+
+      - name: bash, new interactive tab after init
+        shell: bash
+        run: |
+          unset SSH_AUTH_SOCK SSH_AGENT_PID
+          bash -lic 'ssh-add -l'
+
+      - name: zsh and fish
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then brew install fish; else sudo apt-get update && sudo apt-get install -y zsh fish; fi
+          unset SSH_AUTH_SOCK SSH_AGENT_PID
+          launch-ssh init zsh
+          launch-ssh init fish
+          zsh -ic 'ssh-add -l'
+          fish -ic 'ssh-add -l'
+
+      - name: PowerShell on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-Service ssh-agent | Set-Service -StartupType Manual -PassThru | Start-Service
+          launch-ssh init powershell
+          foreach ($exe in 'pwsh', 'powershell') {
+            & $exe -Command 'C:\Windows\System32\OpenSSH\ssh-add.exe -l; exit $LASTEXITCODE'
+            if ($LASTEXITCODE) { throw "$exe failed" }
+          }
+          launch-ssh status --shell powershell
+
+      - name: PowerShell on macOS and Linux
+        if: runner.os != 'Windows'
+        shell: pwsh
+        run: |
+          Remove-Item Env:SSH_AUTH_SOCK, Env:SSH_AGENT_PID -ErrorAction SilentlyContinue
+          launch-ssh --shell powershell | Out-String | Invoke-Expression
+          ssh-add -l

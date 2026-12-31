@@ -79,8 +79,6 @@ jobs:
           unset SSH_AUTH_SOCK SSH_AGENT_PID
           # Linux terminals open plain interactive shells, macOS and Git Bash login ones
           if [ "$RUNNER_OS" = Linux ]; then
-            ls -la ~ | grep -E 'bash|profile'
-            bash -lic 'echo "login: PATH=$PATH"; command -v launch-ssh' || true
             bash -ic 'ssh-add -l'
           else
             bash -lic 'ssh-add -l'

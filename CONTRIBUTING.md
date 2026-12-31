@@ -1,6 +1,6 @@
-# Contributing to launch-ssh
+# Contributing to ssh-once
 
-Thank you for your interest in contributing to **launch-ssh**!
+Thank you for your interest in contributing to **ssh-once**!
 
 Whether you want to report a bug, suggest a feature, improve the documentation, or submit code, your help is welcome.
 
@@ -16,8 +16,8 @@ Before opening a new issue, please check existing issues to avoid duplicates.
 1. **Fork** the repository on GitHub.
 2. **Clone** your fork locally:
    ```bash
-   git clone https://github.com/<your-username>/launch-ssh.git
-   cd launch-ssh
+   git clone https://github.com/<your-username>/ssh-once.git
+   cd ssh-once
    ```
 3. **Create a branch** from `main` following the naming convention below.
 
@@ -35,7 +35,7 @@ If your PR addresses an existing issue, you can include its number (e.g., `fix/1
 
 ## Running Tests
 
-`launch-ssh` has **zero external dependencies** and uses Node.js's built-in test runner (`node:test`). You do not need to run `npm install`.
+`ssh-once` has **zero external dependencies** and uses Node.js's built-in test runner (`node:test`). You do not need to run `npm install`.
 
 Make sure you have **Node.js >= 18.3** installed, then run:
 
@@ -64,4 +64,4 @@ Do **not** bump the version in `package.json` or create Git tags in your Pull Re
 
 ## License
 
-By contributing to **launch-ssh**, you agree that your contributions will be licensed under the same license as the project.
+By contributing to **ssh-once**, you agree that your contributions will be licensed under the same license as the project.

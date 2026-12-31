@@ -55,7 +55,7 @@ jobs:
         shell: bash
         run: |
           npm pack
-          npm install -g ./launch-ssh-*.tgz
+          npm install -g ./ssh-once-*.tgz
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
 
@@ -63,15 +63,15 @@ jobs:
         shell: bash
         run: |
           unset SSH_AUTH_SOCK SSH_AGENT_PID
-          eval "$(launch-ssh)"
+          eval "$(ssh-once)"
           ssh-add -l
           first="$SSH_AUTH_SOCK"
           unset SSH_AUTH_SOCK SSH_AGENT_PID
-          eval "$(launch-ssh)"
+          eval "$(ssh-once)"
           test "$first" = "$SSH_AUTH_SOCK"
-          launch-ssh status
-          launch-ssh doctor
-          launch-ssh init bash
+          ssh-once status
+          ssh-once doctor
+          ssh-once init bash
 
       - name: bash, new interactive tab after init
         shell: bash
@@ -90,8 +90,8 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then brew install fish; else sudo apt-get update && sudo apt-get install -y zsh fish; fi
           unset SSH_AUTH_SOCK SSH_AGENT_PID
-          launch-ssh init zsh
-          launch-ssh init fish
+          ssh-once init zsh
+          ssh-once init fish
           zsh -ic 'ssh-add -l'
           fish -ic 'ssh-add -l'
 
@@ -100,19 +100,19 @@ jobs:
         shell: pwsh
         run: |
           Get-Service ssh-agent | Set-Service -StartupType Manual -PassThru | Start-Service
-          launch-ssh init powershell
+          ssh-once init powershell
           foreach ($exe in 'pwsh', 'powershell') {
-            # Without its key, the agent only works again if the profile runs launch-ssh
+            # Without its key, the agent only works again if the profile runs ssh-once
             C:\Windows\System32\OpenSSH\ssh-add.exe -D
             & $exe -Command 'C:\Windows\System32\OpenSSH\ssh-add.exe -l; exit $LASTEXITCODE'
             if ($LASTEXITCODE) { throw "$exe failed" }
           }
-          launch-ssh status --shell powershell
+          ssh-once status --shell powershell
 
       - name: PowerShell on macOS and Linux
         if: runner.os != 'Windows'
         shell: pwsh
         run: |
           Remove-Item Env:SSH_AUTH_SOCK, Env:SSH_AGENT_PID -ErrorAction SilentlyContinue
-          launch-ssh --shell powershell | Out-String | Invoke-Expression
+          ssh-once --shell powershell | Out-String | Invoke-Expression
           ssh-add -l

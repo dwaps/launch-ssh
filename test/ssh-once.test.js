@@ -4,14 +4,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseEnvContent } from "../src/agent.js";
-import { parseCommand } from "../src/cli.js";
+import { isConnected, parseCommand } from "../src/cli.js";
 import { bashProfile, editFile, insertBlock, installBlock, removeBlock, snippet } from "../src/init.js";
 import { selectKeys } from "../src/keys.js";
 import { agentKind, expandHome, toMsysPath, windowsSshDirs } from "../src/platform.js";
 import { defaultShell, formatEnv, loginShell } from "../src/shell.js";
 
 function withTempDir(action) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "launch-ssh-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ssh-once-"));
   try {
     return action(dir);
   } finally {
@@ -131,6 +131,18 @@ describe("parseCommand", () => {
     assert.equal(options.lifetime, "8h");
   });
 
+  it("explique où placer eval", () => {
+    assert.throws(() => parseCommand(["eval"]), /it goes first/);
+  });
+
+  it("reconnaît un shell déjà relié, même si MSYS a converti le chemin", () => {
+    const agent = { SSH_AUTH_SOCK: "/tmp/ssh-x/agent.1", SSH_AGENT_PID: "42" };
+    assert.equal(isConnected(null, agent), false);
+    assert.equal(isConnected({ SSH_AUTH_SOCK: "/tmp/ssh-x/agent.1" }, agent), true);
+    assert.equal(isConnected({ SSH_AUTH_SOCK: "/c/Temp/agent.1", SSH_AGENT_PID: "42" }, agent), true);
+    assert.equal(isConnected({ SSH_AUTH_SOCK: "/tmp/autre", SSH_AGENT_PID: "7" }, agent), false);
+  });
+
   it("refuse une option ou une durée inconnue", () => {
     assert.throws(() => parseCommand(["--nope"]), /--help/);
     assert.throws(() => parseCommand(["-t", "bientôt"]), /Invalid lifetime/);
@@ -146,6 +158,12 @@ describe("init", () => {
       assert.equal(insertBlock(once, block), once);
       assert.equal(removeBlock(once), before);
     }
+  });
+
+  it("remplace le bloc de l'ancien nom launch-ssh", () => {
+    const old = "# >>> launch-ssh >>>\nancien\n# <<< launch-ssh <<<\n";
+    assert.equal(insertBlock(`alias a=b\n\n${old}`, block), insertBlock("alias a=b\n", block));
+    assert.equal(removeBlock(`alias a=b\n\n${old}`), "alias a=b\n");
   });
 
   it("ne colle pas deux lignes voisines en retirant le bloc", () => {

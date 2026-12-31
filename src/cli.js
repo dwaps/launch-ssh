@@ -8,6 +8,7 @@ import {
   inheritedEnv,
   killAgent,
   listKeys,
+  loadEnv,
   loadKeychain,
   probe,
 } from "./agent.js";
@@ -18,20 +19,20 @@ import { log, UserError } from "./log.js";
 import { agentKind, expandHome } from "./platform.js";
 import { defaultShell, evalCommand, formatEnv, loginShell, normalizeShell } from "./shell.js";
 
-const HELP = `launch-ssh - one ssh-agent for all your terminal tabs
+const HELP = `ssh-once - one ssh-agent for all your terminal tabs
 
 Usage
-  eval "$(launch-ssh)"          Connect this shell (bash, zsh, Git Bash)
-  launch-ssh init [shell]       Do it automatically in every new tab
+  eval "$(ssh-once)"          Connect this shell (bash, zsh, Git Bash)
+  ssh-once init [shell]       Do it automatically in every new tab
 
 Commands
-  launch-ssh [keys...]          Start or reuse the agent and load your key
-  launch-ssh init [shell]       Enable in bash, zsh, fish or powershell
-  launch-ssh uninit [shell]     Undo init
-  launch-ssh status             Show the agent and its loaded keys
-  launch-ssh doctor             Find out what is wrong, and how to fix it
-  launch-ssh test [host]        Test the SSH login (default: git@github.com)
-  launch-ssh stop               Stop the agent and forget its keys
+  ssh-once [keys...]          Start or reuse the agent and load your key
+  ssh-once init [shell]       Enable in bash, zsh, fish or powershell
+  ssh-once uninit [shell]     Undo init
+  ssh-once status             Show the agent and its loaded keys
+  ssh-once doctor             Find out what is wrong, and how to fix it
+  ssh-once test [host]        Test the SSH login (default: git@github.com)
+  ssh-once stop               Stop the agent and forget its keys
 
 Options
   -a, --all                     Load every private key found in ~/.ssh
@@ -42,7 +43,7 @@ Options
   -v, --version
   -h, --help
 
-A key named like a command? Use a path: launch-ssh ./status
+A key named like a command? Use a path: ssh-once ./status
 `;
 
 const COMMANDS = ["init", "uninit", "status", "doctor", "test", "stop"];
@@ -62,11 +63,16 @@ export function parseCommand(argv) {
   try {
     parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true });
   } catch (error) {
-    throw new UserError(`${error.message}\nRun "launch-ssh --help" for usage.`);
+    throw new UserError(`${error.message}\nRun "ssh-once --help" for usage.`);
   }
   const { values, positionals } = parsed;
   if (values.lifetime && !/^(\d+[smhdw]?)+$/i.test(values.lifetime)) {
     throw new UserError(`Invalid lifetime "${values.lifetime}". Examples: 30m, 8h, 1d.`);
+  }
+  if (positionals[0] === "eval" && !fs.existsSync("eval")) {
+    throw new UserError(
+      `"eval" is a shell command, it goes first:  ${evalCommand(defaultShell())}`,
+    );
   }
   const isCommand = COMMANDS.includes(positionals[0]);
   return {
@@ -132,15 +138,30 @@ function start({ args, options, shell, kind }) {
       SSH_AGENT_PID: agent.env.SSH_AGENT_PID ?? null,
     };
     process.stdout.write(`${formatEnv(vars, shell)}\n`);
-    if (process.stdout.isTTY) {
-      log("This shell is not connected yet: a command cannot change its parent shell.");
-      log(`Run:  ${evalCommand(shell)}`);
-      log("Or once and for all:  launch-ssh init");
-    }
   }
+  if (process.stdout.isTTY) explainConnection(agent, shell, kind);
 
   if (failure) throw new UserError(failure);
   return 0;
+}
+
+// Le shell parent utilise-t-il déjà cet agent ? Le PID départage deux écritures du
+// même socket : MSYS convertit les chemins en passant de Git Bash à Node.
+export function isConnected(current, agentEnv) {
+  if (!current) return false;
+  if (current.SSH_AUTH_SOCK === agentEnv.SSH_AUTH_SOCK) return true;
+  return Boolean(current.SSH_AGENT_PID) && current.SSH_AGENT_PID === agentEnv.SSH_AGENT_PID;
+}
+
+// Commande tapée à la main, sans eval : dire s'il reste quelque chose à faire
+function explainConnection(agent, shell, kind) {
+  if (kind === "windows" || isConnected(inheritedEnv(), agent.env)) {
+    log("This shell is connected to the agent.");
+    return;
+  }
+  log("This shell is not connected yet: a command cannot change its parent shell.");
+  log(`Run:  ${evalCommand(shell)}`);
+  log("Or once and for all:  ssh-once init");
 }
 
 // Options de chargement à reporter dans le fichier de démarrage du shell
@@ -153,7 +174,7 @@ function startupArgs(options, keys) {
 }
 
 function init({ args, options }) {
-  // "launch-ssh init zsh ~/.ssh/work" : le shell, puis les clés éventuelles
+  // "ssh-once init zsh ~/.ssh/work" : le shell, puis les clés éventuelles
   const shell = args[0] ? normalizeShell(args[0]) : shellToConfigure(options);
   const keys = args.length > 1 ? selectKeys({ paths: args.slice(1) }) : [];
   const block = snippet(shell, startupArgs(options, keys));
@@ -167,7 +188,7 @@ function init({ args, options }) {
     if (blocked) log(`PowerShell refuses to run your profile. ${EXECUTION_POLICY_FIX}`);
   }
   if (/[\\/]_npx[\\/]/.test(fs.realpathSync(process.argv[1]))) {
-    log("One more step, npx does not keep the command:  npm install -g launch-ssh");
+    log("One more step, npx does not keep the command:  npm install -g ssh-once");
   }
   log("Open a new terminal tab to try it.");
   return 0;
@@ -182,6 +203,10 @@ function uninit({ args, options }) {
   for (const { file } of profilesFor(shell)) {
     const changed = fs.existsSync(file) && editFile(file, removeBlock);
     log(changed ? `Removed from ${file}` : `Nothing to remove in ${file}`);
+  }
+  log("New tabs will no longer use it. Tabs already open are not affected.");
+  if (loadEnv().SSH_AGENT_PID && findAgent("unix")?.env.SSH_AGENT_PID) {
+    log("The agent is still running with your keys. To stop it:  ssh-once stop");
   }
   return 0;
 }
@@ -208,7 +233,7 @@ function status({ shell, kind }) {
 
 function doctor({ shell, kind }) {
   const checks = diagnose(shell, kind);
-  console.log(`launch-ssh ${version()}, Node.js ${process.versions.node}, ${process.platform}, ${shell}\n`);
+  console.log(`ssh-once ${version()}, Node.js ${process.versions.node}, ${process.platform}, ${shell}\n`);
   for (const { ok, label, fix } of checks) {
     console.log(`${ok ? "ok  " : ok === null ? "warn" : "FAIL"}  ${label}`);
     if (!ok) console.log(`      ${fix}`);
@@ -236,7 +261,7 @@ function stop({ shell, kind }) {
   }
   if (!agent.env.SSH_AGENT_PID || agent.source === "forwarded") {
     throw new UserError(
-      "This agent belongs to your system, launch-ssh will not stop it. " +
+      "This agent belongs to your system, ssh-once will not stop it. " +
         "To forget its keys, run: ssh-add -D",
     );
   }

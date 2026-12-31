@@ -1,12 +1,12 @@
 ---
 name: Bug report
-about: Report a bug to help us improve launch-ssh
+about: Report a bug to help us improve ssh-once
 title: "fix: "
 labels: bug
 assignees: ''
 ---
 
-Please read [CONTRIBUTING.md](https://github.com/dwaps/launch-ssh/blob/main/CONTRIBUTING.md) before submitting.
+Please read [CONTRIBUTING.md](https://github.com/dwaps/ssh-once/blob/main/CONTRIBUTING.md) before submitting.
 
 ## Environment
 - **OS:** (e.g., Ubuntu 24.04, macOS 15, Windows 11)

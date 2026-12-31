@@ -5,43 +5,88 @@ import path from "node:path";
 import { UserError } from "./log.js";
 import { quote } from "./shell.js";
 
-const START = "# >>> launch-ssh >>>";
-const END = "# <<< launch-ssh <<<";
+const START = "# >>> ssh-once >>>";
+const END = "# <<< ssh-once <<<";
+
+// Arguments dont la sortie est destinée à l'humain : ne jamais l'évaluer
+const PLAIN_ARGS = [
+  "init", "uninit", "status", "doctor", "test",
+  "-h", "--help", "-v", "--version", "-s", "--shell",
+];
 
 // Bloc ajouté au fichier de démarrage du shell. Sans effet si le shell n'est pas
-// interactif (scp, rsync, scripts) ou si launch-ssh a été désinstallé.
+// interactif (scp, rsync, scripts) ou si ssh-once a été désinstallé.
+//
+// Il définit aussi une fonction ssh-once : exécutée par le shell lui-même, elle peut
+// le relier à l'agent sans eval. Si la sortie est capturée, elle s'efface devant la
+// commande, pour que eval "$(ssh-once)" continue de fonctionner.
 export function snippet(shell, args = [], platform = process.platform) {
   const options = args.map((arg) => ` ${quote(arg, shell)}`).join("");
-  const body = {
-    bash: [
-      "case $- in *i*)",
-      "  if command -v launch-ssh >/dev/null 2>&1; then",
-      `    eval "$(launch-ssh --shell bash${options})"`,
-      "  fi ;;",
-      "esac",
-    ],
-    fish: [
-      "if status is-interactive; and command -q launch-ssh",
-      `  launch-ssh --shell fish${options} | source`,
-      "end",
-    ],
-  };
-  body.zsh = body.bash.map((line) => line.replace("--shell bash", "--shell zsh"));
-  // launch-ssh.cmd évite le script .ps1, bloqué par certaines stratégies d'exécution
-  const command = platform === "win32" ? "launch-ssh.cmd" : "launch-ssh";
-  body.powershell = [
-    `if (Get-Command ${command} -ErrorAction SilentlyContinue) {`,
-    `  $launchSsh = ${command} --shell powershell${options} | Out-String`,
-    "  if ($launchSsh.Trim()) { Invoke-Expression $launchSsh }",
-    "}",
-  ];
-  return [START, ...body[shell], END].join("\n");
+  return [START, ...BODIES[shell](options, platform), END].join("\n");
 }
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const BLOCK = new RegExp(
-  `(?:(?<=\\n)\\r?\\n)?${escapeRegExp(START)}[\\s\\S]*?${escapeRegExp(END)}(?:\\r?\\n)?`,
-);
+const posixBody = (shell) => (options) => [
+  "case $- in *i*)",
+  "  if command -v ssh-once >/dev/null 2>&1; then",
+  "    ssh-once() {",
+  "      local arg code output",
+  '      [ -t 1 ] || { command ssh-once "$@"; return; }',
+  '      for arg in "$@"; do',
+  '        case "$arg" in',
+  `          ${PLAIN_ARGS.join("|")}) command ssh-once "$@"; return ;;`,
+  "        esac",
+  "      done",
+  `      output="$(SSH_ONCE_WRAPPER=1 command ssh-once --shell ${shell} "$@")"`,
+  "      code=$?",
+  '      eval "$output"',
+  "      return $code",
+  "    }",
+  `    eval "$(command ssh-once --shell ${shell}${options})"`,
+  "  fi ;;",
+  "esac",
+];
+
+const BODIES = {
+  bash: posixBody("bash"),
+  zsh: posixBody("zsh"),
+  fish: (options) => [
+    "if status is-interactive; and command -q ssh-once",
+    "  function ssh-once",
+    `    if not isatty stdout; or string match -qr -- '^(${PLAIN_ARGS.join("|")})$' $argv`,
+    "      command ssh-once $argv",
+    "    else",
+    "      env SSH_ONCE_WRAPPER=1 ssh-once --shell fish $argv | source",
+    "    end",
+    "  end",
+    `  command ssh-once --shell fish${options} | source`,
+    "end",
+  ],
+  powershell: (options, platform) => {
+    // .cmd (npm) ou .exe (Volta, Bun...) évitent le script .ps1, bloqué par certaines
+    // stratégies d'exécution
+    const names = platform === "win32" ? "ssh-once.cmd, ssh-once.exe" : "ssh-once";
+    const find = `Get-Command ${names} -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1`;
+    return [
+      `if (${find}) {`,
+      "  function ssh-once {",
+      `    $command = ${find}`,
+      `    $plain = ${PLAIN_ARGS.map((arg) => `'${arg}'`).join(", ")}`,
+      "    if ($args | Where-Object { $plain -contains $_ }) { & $command @args; return }",
+      "    $env:SSH_ONCE_WRAPPER = '1'",
+      "    try { $code = & $command --shell powershell @args | Out-String }",
+      "    finally { Remove-Item Env:SSH_ONCE_WRAPPER }",
+      "    if ($code.Trim()) { Invoke-Expression $code }",
+      "  }",
+      `  $sshOnce = & (${find}) --shell powershell${options} | Out-String`,
+      "  if ($sshOnce.Trim()) { Invoke-Expression $sshOnce }",
+      "}",
+    ];
+  },
+};
+
+// Le bloc de l'ancien nom, launch-ssh, est reconnu pour être remplacé ou retiré
+const BLOCK =
+  /(?:(?<=\n)\r?\n)?# >>> (ssh-once|launch-ssh) >>>[\s\S]*?# <<< \1 <<<(?:\r?\n)?/g;
 
 export function removeBlock(content) {
   return content.replace(BLOCK, "");
@@ -138,7 +183,7 @@ export function hasBlock(file) {
   if (!fs.existsSync(file)) return false;
   let found = false;
   editFile(file, (content) => {
-    found = BLOCK.test(content);
+    found = content.includes(START);
     return content;
   });
   return found;

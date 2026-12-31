@@ -13,7 +13,7 @@ import { publicBlob } from "../src/keys.js";
 import { resolveSshBinary } from "../src/platform.js";
 
 const isWindows = process.platform === "win32";
-const BIN = fileURLToPath(new URL("../bin/launch-ssh.js", import.meta.url));
+const BIN = fileURLToPath(new URL("../bin/ssh-once.js", import.meta.url));
 const hasOpenSsh = Boolean(resolveSshBinary("ssh-agent", "unix"));
 if (!hasOpenSsh && process.env.CI) throw new Error("OpenSSH is required on CI");
 
@@ -96,7 +96,7 @@ function agentOf(result) {
 
 const loadedKeys = () => Number(launch(["status"]).stdout.match(/Keys:\s+(\d+|none)/)?.[1]) || 0;
 
-describe(`commande launch-ssh (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () => {
+describe(`commande ssh-once (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () => {
   before(() => {
     if (hasOpenSsh || isWindows) return;
     fs.mkdirSync(path.join(root, "bin"));
@@ -134,7 +134,7 @@ describe(`commande launch-ssh (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () =>
   // Régression 1.0.0 : la commande installée par npm ne faisait rien du tout
   it("fonctionne via un lien symbolique, comme installée par npm", { skip: isWindows }, () => {
     createKey("id_ed25519");
-    const link = path.join(home, "launch-ssh");
+    const link = path.join(home, "ssh-once");
     fs.symlinkSync(BIN, link);
     agentOf(launch([], {}, [link]));
   });
@@ -191,6 +191,7 @@ describe(`commande launch-ssh (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () =>
     const missing = launch([path.join(home, "nope")]);
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /Key not found/);
+    assert.match(launch(["statsu"]).stderr, /Unknown command or key/);
     agentOf(missing);
     fs.writeFileSync(path.join(home, ".ssh", "id_rsa"), "cassée", { mode: 0o600 });
     const broken = launch();
@@ -223,14 +224,16 @@ describe(`commande launch-ssh (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () =>
 
   it("s'active dans bash avec init", () => {
     createKey("id_ed25519");
-    assert.equal(launch(["init", "bash", "--lifetime", "8h"]).status, 0);
+    const first = launch(["init", "bash", "--lifetime", "8h"]);
+    assert.equal(first.status, 0);
+    assert.match(first.stderr, /this tab too, run: {2}eval "\$\(ssh-once\)"/);
     assert.match(launch(["init", "bash", "--lifetime", "8h"]).stderr, /Already enabled/);
     const name = process.platform === "darwin" ? ".bash_profile" : ".bashrc";
     const file = path.join(home, name);
     if (!isWindows) {
       const bin = path.join(home, "bin");
       fs.mkdirSync(bin);
-      fs.symlinkSync(BIN, path.join(bin, "launch-ssh"));
+      fs.symlinkSync(BIN, path.join(bin, "ssh-once"));
       const nodeDir = path.dirname(process.execPath);
       const options = {
         env: { ...env, PATH: [bin, nodeDir, env.PATH].join(path.delimiter) },
@@ -238,9 +241,13 @@ describe(`commande launch-ssh (${hasOpenSsh ? "OpenSSH" : "substituts"})`, () =>
       };
       const show = '. "$0"; echo "[$SSH_AUTH_SOCK]"';
       assert.match(spawnSync("bash", ["--norc", "-ic", show, file], options).stdout, /\[\/.+\]/);
+      // La fonction installée s'efface quand sa sortie est capturée
+      const again = '. "$0"; unset SSH_AUTH_SOCK; eval "$(ssh-once)"; echo "[$SSH_AUTH_SOCK]"';
+      assert.match(spawnSync("bash", ["--norc", "-ic", again, file], options).stdout, /\[\/.+\]/);
       assert.match(spawnSync("bash", ["-c", show, file], options).stdout, /\[\]/, "inactif hors interactif");
     }
-    launch(["uninit", "bash"]);
+    launch();
+    assert.match(launch(["uninit", "bash"]).stderr, /still running/);
     assert.equal(fs.readFileSync(file, "utf8"), "");
   });
 });

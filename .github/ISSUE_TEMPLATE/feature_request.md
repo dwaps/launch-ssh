@@ -1,12 +1,12 @@
 ---
 name: Feature request
-about: Suggest an idea for launch-ssh
+about: Suggest an idea for ssh-once
 title: "feat: "
 labels: enhancement
 assignees: ""
 ---
 
-Please read [CONTRIBUTING.md](https://github.com/dwaps/launch-ssh/blob/main/CONTRIBUTING.md) before submitting.
+Please read [CONTRIBUTING.md](https://github.com/dwaps/ssh-once/blob/main/CONTRIBUTING.md) before submitting.
 
 ## Problem
 

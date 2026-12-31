@@ -1,7 +1,7 @@
 // Tout message destiné à l'humain part sur stderr : stdout est réservé au code
-// évalué par le shell (eval "$(launch-ssh)").
+// évalué par le shell (eval "$(ssh-once)").
 export function log(message) {
-  process.stderr.write(`[launch-ssh] ${message}\n`);
+  process.stderr.write(`[ssh-once] ${message}\n`);
 }
 
 // Erreur attendue : affichée sans trace d'exécution

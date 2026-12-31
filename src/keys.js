@@ -52,7 +52,12 @@ export function selectKeys({ paths = [], all = false } = {}, dir = sshDir()) {
     return paths.map((item) => {
       const keyPath = expandHome(item);
       if (!fs.existsSync(keyPath)) {
-        throw new UserError(`Key not found: ${keyPath}`);
+        // Un simple mot est plus souvent une commande mal tapée qu'un fichier
+        throw new UserError(
+          /^[\w-]+$/.test(item)
+            ? `Unknown command or key: "${item}". Run "ssh-once --help" for usage.`
+            : `Key not found: ${keyPath}`,
+        );
       }
       if (/\.pub$/i.test(keyPath)) {
         throw new UserError(

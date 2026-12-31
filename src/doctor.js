@@ -35,7 +35,7 @@ export function diagnose(shell, kind) {
   );
   if (agent) {
     const count = listKeys(agent, kind).length;
-    add(count > 0 || null, `${count} key(s) loaded`, "Run: launch-ssh");
+    add(count > 0 || null, `${count} key(s) loaded`, "Run: ssh-once");
   }
 
   if (kind === "unix") {
@@ -67,7 +67,7 @@ export function diagnose(shell, kind) {
   const profiles = profilesFor(shell);
   for (const { file, blocked } of profiles) {
     const installed = hasBlock(file);
-    add(installed || null, `${installed ? "Enabled" : "Not enabled"} in ${file}`, `Run: launch-ssh init ${shell}`);
+    add(installed || null, `${installed ? "Enabled" : "Not enabled"} in ${file}`, `Run: ssh-once init ${shell}`);
     if (blocked) add(false, "PowerShell refuses to run your profile", EXECUTION_POLICY_FIX);
   }
   return checks;

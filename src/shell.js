@@ -19,7 +19,7 @@ export function defaultShell(env = process.env, platform = process.platform) {
   return platform === "win32" && !isMsys ? "powershell" : "bash";
 }
 
-// Shell à configurer avec "launch-ssh init" quand rien n'est précisé
+// Shell à configurer avec "ssh-once init" quand rien n'est précisé
 export function loginShell(env = process.env, platform = process.platform) {
   if (defaultShell(env, platform) === "powershell") return "powershell";
   const name = path.posix.basename(
@@ -55,7 +55,7 @@ export function formatEnv(vars, shell) {
 }
 
 // Commande à taper pour relier le shell courant à l'agent
-export function evalCommand(shell, command = "launch-ssh") {
+export function evalCommand(shell, command = "ssh-once") {
   if (shell === "fish") return `${command} --shell fish | source`;
   if (shell === "powershell") {
     return `${command} --shell powershell | Out-String | Invoke-Expression`;

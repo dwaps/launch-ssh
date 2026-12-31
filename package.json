@@ -1,10 +1,10 @@
 {
-  "name": "launch-ssh",
+  "name": "ssh-once",
   "version": "1.0.0",
   "description": "One ssh-agent for all your terminal tabs: type your SSH passphrase once (Windows, macOS, Linux)",
   "type": "module",
   "bin": {
-    "launch-ssh": "bin/launch-ssh.js"
+    "ssh-once": "bin/ssh-once.js"
   },
   "scripts": {
     "test": "node --test"
@@ -43,9 +43,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dwaps/launch-ssh.git"
+    "url": "git+https://github.com/dwaps/ssh-once.git"
   },
   "bugs": {
-    "url": "https://github.com/dwaps/launch-ssh/issues"
+    "url": "https://github.com/dwaps/ssh-once/issues"
   }
 }

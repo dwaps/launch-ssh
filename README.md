@@ -1,25 +1,29 @@
-# launch-ssh
+# ssh-once
 
 **Type your SSH passphrase once. Not once per terminal tab.**
 
-`launch-ssh` keeps a single `ssh-agent` for all your terminal tabs and loads your key into it, on **Windows**, **macOS** and **Linux**. One command to set up, zero dependencies.
+`ssh-once` keeps a single `ssh-agent` for all your terminal tabs and loads your key into it, on **Windows**, **macOS** and **Linux**. One command to set up, zero dependencies.
+
+It does not open SSH connections: it looks after the agent that `ssh` and `git` use to find your key.
 
 ## Quick start
 
 ```bash
-npm install -g launch-ssh
-launch-ssh init
+npm install -g ssh-once
+ssh-once init
 ```
+
+To use it in the tab you are in, also run `eval "$(ssh-once)"`, this one time only.
 
 Open a new tab: you are asked for your passphrase the first time, and never again while the agent is running.
 
-`init` detects your shell and adds a small block to its startup file. You can also name the shell: `launch-ssh init zsh`. Preview the block with `--print`, remove it with `launch-ssh uninit`.
+`init` detects your shell and adds a small block to its startup file. The block also lets you type `ssh-once` or `ssh-once stop` to connect or disconnect the current tab, without `eval`. You can also name the shell: `ssh-once init zsh`. Preview the block with `--print`, remove it with `ssh-once uninit`.
 
 ## Why?
 
 `eval "$(ssh-agent -s)"` ties the agent to one shell session. Every new tab starts another agent and asks for your passphrase again.
 
-`launch-ssh` finds an agent that is already running (its own, or the one from macOS, your Linux desktop or a forwarded SSH session) and only starts one if there is none.
+`ssh-once` finds an agent that is already running (its own, or the one from macOS, your Linux desktop or a forwarded SSH session) and only starts one if there is none.
 
 ## Supported shells
 
@@ -52,13 +56,13 @@ This setting also applies to Git inside Git Bash, so choose the shell you use Gi
 
 | Command | What it does |
 | --- | --- |
-| `launch-ssh init [shell] [keys...]` | Enable it in every new tab |
-| `launch-ssh uninit [shell]` | Undo `init` |
-| `launch-ssh [keys...]` | Start or reuse the agent, and load your keys |
-| `launch-ssh status` | Show the agent and its loaded keys |
-| `launch-ssh doctor` | Find out what is wrong, and how to fix it |
-| `launch-ssh test [host]` | Check that GitHub, or another host, accepts your key |
-| `launch-ssh stop` | Stop the agent and forget its keys |
+| `ssh-once init [shell] [keys...]` | Enable it in every new tab |
+| `ssh-once uninit [shell]` | Undo `init` |
+| `ssh-once [keys...]` | Start or reuse the agent, and load your keys |
+| `ssh-once status` | Show the agent and its loaded keys |
+| `ssh-once doctor` | Find out what is wrong, and how to fix it |
+| `ssh-once test [host]` | Check that GitHub, or another host, accepts your key |
+| `ssh-once stop` | Stop the agent and forget its keys |
 
 | Option | What it does |
 | --- | --- |
@@ -70,8 +74,8 @@ This setting also applies to Git inside Git Bash, so choose the shell you use Gi
 Options given to `init` are kept for every new tab:
 
 ```bash
-launch-ssh init --all --lifetime 8h
-launch-ssh init zsh ~/.ssh/work ~/.ssh/github
+ssh-once init --all --lifetime 8h
+ssh-once init zsh ~/.ssh/work ~/.ssh/github
 ```
 
 ## Without `init`
@@ -79,9 +83,9 @@ launch-ssh init zsh ~/.ssh/work ~/.ssh/github
 A program cannot change the environment of the shell that runs it, so its output must be evaluated:
 
 ```bash
-eval "$(launch-ssh)"                                             # bash, zsh, Git Bash
-launch-ssh --shell fish | source                                 # fish
-launch-ssh --shell powershell | Out-String | Invoke-Expression   # PowerShell
+eval "$(ssh-once)"                                             # bash, zsh, Git Bash
+ssh-once --shell fish | source                                 # fish
+ssh-once --shell powershell | Out-String | Invoke-Expression   # PowerShell
 ```
 
 ## Which key is loaded?
@@ -93,9 +97,9 @@ launch-ssh --shell powershell | Out-String | Invoke-Expression   # PowerShell
 
 ## Security
 
-- Your passphrase is read by OpenSSH's own `ssh-add`. `launch-ssh` never sees it.
+- Your passphrase is read by OpenSSH's own `ssh-add`. `ssh-once` never sees it.
 - Only the agent's socket path and process ID are saved, in `~/.ssh/agent.env`, readable by you alone on macOS and Linux.
-- No dependencies, no install script, no telemetry. The only network access is `launch-ssh test`, when you run it.
+- No dependencies, no install script, no telemetry. The only network access is `ssh-once test`, when you run it.
 
 ## Requirements
 
